@@ -1,9 +1,16 @@
 import React from 'react';
 import { COLOR_SCHEMES } from '../../engines/colorSchemes';
-import { getAllEngines } from '../../engines/EngineRegistry';
-import type { ColorSchemeId, FractalParams, FractalType } from '../../engines/types';
+import type { Dimension } from '../../engines/dimensions';
+import { getAlgorithm, getDimension } from '../../engines/dimensions';
+import type { ColorSchemeId, FractalParams } from '../../engines/types';
+import { AlgorithmSelector } from './AlgorithmSelector';
+import { DimensionSelector } from './DimensionSelector';
 
 interface ParameterPanelProps {
+  dimension: Dimension;
+  algorithmId: string;
+  onDimensionChange: (dimension: Dimension) => void;
+  onAlgorithmChange: (algorithmId: string) => void;
   params: FractalParams;
   onParamsChange: (newParams: Partial<FractalParams>) => void;
   onResetView: () => void;
@@ -19,38 +26,17 @@ const JULIA_PRESETS = [
 ];
 
 export const ParameterPanel: React.FC<ParameterPanelProps> = ({
+  dimension,
+  algorithmId,
+  onDimensionChange,
+  onAlgorithmChange,
   params,
   onParamsChange,
   onResetView,
 }) => {
-  const engines = getAllEngines();
-
-  const handleTypeChange = (newType: FractalType) => {
-    // When changing fractal type, set appropriate defaults if needed
-    if (newType === 'burning_ship') {
-      onParamsChange({
-        type: newType,
-        centerX: -0.45,
-        centerY: -0.5,
-        zoom: 1.0,
-      });
-    } else if (newType === 'julia') {
-      onParamsChange({
-        type: newType,
-        centerX: 0.0,
-        centerY: 0.0,
-        zoom: 1.0,
-        juliaConstant: params.juliaConstant || { re: -0.7, im: 0.27015 },
-      });
-    } else {
-      onParamsChange({
-        type: newType,
-        centerX: newType === 'mandelbrot' ? -0.5 : 0.0,
-        centerY: 0.0,
-        zoom: 1.0,
-      });
-    }
-  };
+  const dimInfo = getDimension(dimension);
+  const algoInfo = getAlgorithm(dimension, algorithmId);
+  const isEscapeTime2D = algoInfo?.canvasType === 'fractal2d';
 
   const handleIterationsChange = (val: number) => {
     const clamped = Math.max(10, Math.min(10000, Math.round(val)));
@@ -98,29 +84,33 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-5 p-5 text-zinc-100 select-none pb-12">
-      {/* 1. Fractal Type Selector */}
-      <div className="flex flex-col gap-2">
-        <label htmlFor="fractal-type" className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-          Fractal Generator
-        </label>
-        <div className="relative">
-          <select
-            id="fractal-type"
-            value={params.type}
-            onChange={(e) => handleTypeChange(e.target.value as FractalType)}
-            className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-zinc-900/90 border border-white/10 hover:border-purple-500/50 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 text-sm font-medium text-white transition-all cursor-pointer shadow-inner"
-          >
-            {engines.map(({ type, engine }) => (
-              <option key={type} value={type} className="bg-zinc-900 text-zinc-100 py-2">
-                {engine.getName()}
-              </option>
-            ))}
-          </select>
-          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-400 text-xs">
-            ▼
+      {/* 0. Dimension Selector */}
+      <DimensionSelector
+        currentDimension={dimension}
+        onDimensionChange={onDimensionChange}
+      />
+
+      {/* 1. Algorithm Selector (filtered by active dimension) */}
+      <AlgorithmSelector
+        dimension={dimension}
+        currentAlgorithm={algorithmId}
+        onAlgorithmChange={onAlgorithmChange}
+      />
+
+      {!isEscapeTime2D && (
+        <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-zinc-950/50 border border-white/10 text-xs">
+          <div className="font-semibold text-cyan-300">{algoInfo?.name ?? dimInfo.label}</div>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            {algoInfo?.description ?? dimInfo.description}
+          </p>
+          <div className="text-[10px] text-zinc-500 pt-1 border-t border-white/5">
+            Use the interactive controls inside the viewport to adjust parameters, camera, and projections.
           </div>
         </div>
-      </div>
+      )}
+
+      {isEscapeTime2D && (
+        <>
 
       {/* 2. Render Mode (Canvas2D vs WebGL) */}
       <div className="flex flex-col gap-2">
@@ -357,6 +347,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           <span>⟲</span> Reset Center & Zoom
         </button>
       </div>
+        </>
+      )}
     </div>
   );
 };

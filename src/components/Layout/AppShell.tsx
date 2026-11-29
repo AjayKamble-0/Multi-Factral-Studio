@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { getEngine } from '../../engines/EngineRegistry';
+import type { Dimension } from '../../engines/dimensions';
+import { getAlgorithm, getDimension } from '../../engines/dimensions';
 import type { FractalParams, RenderStats } from '../../engines/types';
 
 interface AppShellProps {
   children: React.ReactNode;
   sidebarContent: React.ReactNode;
+  dimension: Dimension;
+  algorithmId: string;
   params: FractalParams;
   renderStats?: RenderStats;
   onResetView?: () => void;
@@ -13,12 +16,15 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   children,
   sidebarContent,
+  dimension,
+  algorithmId,
   params,
   renderStats,
   onResetView,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const engine = getEngine(params.type);
+  const dimInfo = getDimension(dimension);
+  const algoInfo = getAlgorithm(dimension, algorithmId);
 
   // Take screenshot of the currently visible canvas
   const handleExportScreenshot = () => {
@@ -89,7 +95,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </h1>
             </div>
             <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
-              Phase 1
+              {dimInfo.shortLabel} • Phase 2
             </span>
           </div>
         </div>
@@ -178,15 +184,22 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* 3. Bottom Status Bar */}
       <footer className="h-9 px-4 border-t border-white/10 bg-zinc-950/90 backdrop-blur-xl flex items-center justify-between text-[11px] text-zinc-400 shrink-0 z-20">
         <div className="flex items-center gap-3">
-          <span className="font-semibold text-zinc-200">{engine.getName()}</span>
-          <span className="text-zinc-600 hidden sm:inline">•</span>
-          <span className="font-mono text-zinc-400 hidden sm:inline">
-            Re: {formatCoord(params.centerX)}, Im: {formatCoord(params.centerY)}
+          <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] font-bold text-cyan-300 border border-white/10">
+            {dimInfo.shortLabel}
           </span>
-          <span className="text-zinc-600 hidden md:inline">•</span>
-          <span className="font-mono text-purple-300 hidden md:inline">
-            Zoom: {params.zoom >= 1e4 ? params.zoom.toExponential(2) : params.zoom.toFixed(2)}x
-          </span>
+          <span className="font-semibold text-zinc-200">{algoInfo?.name ?? dimInfo.label}</span>
+          {algoInfo?.canvasType === 'fractal2d' && (
+            <>
+              <span className="text-zinc-600 hidden sm:inline">•</span>
+              <span className="font-mono text-zinc-400 hidden sm:inline">
+                Re: {formatCoord(params.centerX)}, Im: {formatCoord(params.centerY)}
+              </span>
+              <span className="text-zinc-600 hidden md:inline">•</span>
+              <span className="font-mono text-purple-300 hidden md:inline">
+                Zoom: {params.zoom >= 1e4 ? params.zoom.toExponential(2) : params.zoom.toFixed(2)}x
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
