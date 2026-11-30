@@ -29,14 +29,20 @@
 - **P3-002 (Formula Interpreter)**: [FormulaInterpreter.ts](src/command/FormulaInterpreter.ts) & [CustomFormulaCanvas.tsx](src/components/Canvas/CustomFormulaCanvas.tsx) — restricted complex-number tokenizer, recursive-descent AST parser, and evaluator supporting `z`, `c`, `a`, `i`, `pi`, `e`, `+ - * / ^`, and `sin/cos/tan/exp/log/sqrt/abs/conj/re/im` (zero `eval`).
 - **P3-003 (Simulation Visualization)**: Progressive iteration playback for both custom formulas and standard escape-time fractals with Pause/Resume/Restart, Speed (`0.5×`–`4×`), Animated/Instant toggle, progress bar, and intermediate orbit readouts.
 
+## Phase 4 — Interactive User Interface and Controls ✅
+- **P4-001 (Main Workspace)**: 3-column layout in [AppShell.tsx](src/components/Layout/AppShell.tsx) with drag-resizable Left/Right sidebars, collapsible panels, Dark/Light theme toggle, and Fullscreen mode.
+- **P4-002 (Dimension Selector & Categories)**: [CategorySidebar.tsx](src/components/Controls/CategorySidebar.tsx) with quick presets, Dimension Selector, and Algorithm Selector.
+- **P4-003 (Mathematical Parameter Controls)**: [ParameterPanel.tsx](src/components/Controls/ParameterPanel.tsx) with synchronized sliders and numeric inputs for iterations, zoom, X/Y pan, escape radius, power, and Julia complex components.
+- **P4-004 (Color Customization)**: Added Viridis, Magma, and Plasma palettes in [colorSchemes.ts](src/engines/colorSchemes.ts), plus Color Cycling, Phase Shift, Smooth Coloring toggle, Brightness/Contrast, Background Color picker, and 3-stop Custom Gradient Editor in both WebGL and Canvas2D.
+- **P4-005 (Canvas Interactions)**: Live hover complex coordinate readout and double-click location inspection card in [FractalCanvas.tsx](src/components/Canvas/FractalCanvas.tsx).
+
 ## Next Development Milestone
-- **Phase 4 — Interactive User Interface & Controls**:
-  - `P4-001`: Resizable sidebars, light/dark theme toggle, collapsible panels.
-  - `P4-004`: Custom gradient editor, color cycling, phase shift, brightness/contrast.
-  - `P4-005`: Hover coordinate readout & double-click inspection.
+- **Phase 5 — GPU Performance and Optimization**:
+  - `P5-001`: Adjustable render resolution scale & shader error handling.
+  - `P5-002`: Web Workers for CPU-heavy IFS/L-System/Attractor/N-D calculations with cancellation.
+  - `P5-003`: Progressive rendering, caching, and deep-zoom precision management.
 
 ## Pending Phases
-- Phase 4: Interactive UI Polish & Workspace Enhancements
 - Phase 5: GPU Performance, Web Workers & Optimization
 - Phase 6: Export, Presets & URL Sharing
 - Phase 7: Testing & Quality Assurance

@@ -9,7 +9,16 @@ export type ColorSchemeId =
   | 'spectral_rainbow'
   | 'obsidian_monochrome'
   | 'emerald_matrix'
-  | 'twilight_violet';
+  | 'twilight_violet'
+  | 'viridis'
+  | 'magma'
+  | 'plasma';
+
+export interface CustomGradient {
+  start: string;
+  mid: string;
+  end: string;
+}
 
 export interface JuliaConstant {
   re: number;
@@ -27,6 +36,12 @@ export interface FractalParams {
   escapeRadius?: number;
   colorScheme: ColorSchemeId;
   renderMode: RenderMode;
+  phaseShift?: number;
+  smoothColoring?: boolean;
+  brightness?: number;
+  contrast?: number;
+  backgroundColor?: string;
+  customGradient?: CustomGradient | null;
 }
 
 export interface FractalEngine {

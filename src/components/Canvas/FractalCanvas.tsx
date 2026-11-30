@@ -34,6 +34,13 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
     renderMode: params.renderMode,
   });
   const [showStats, setShowStats] = useState(true);
+  const [hoverCoord, setHoverCoord] = useState<{ re: number; im: number } | null>(null);
+  const [inspectedPoint, setInspectedPoint] = useState<{
+    re: number;
+    im: number;
+    smoothIter: number;
+    inSet: boolean;
+  } | null>(null);
 
   // Interaction tracking refs
   const isDraggingRef = useRef(false);
@@ -178,6 +185,14 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
         const viewScale = 3.0 / params.zoom;
         const maxIter = params.maxIterations;
         const schemeId = params.colorScheme;
+        const useSmooth = params.smoothColoring !== false;
+        const colorAdjustments = {
+          phaseShift: params.phaseShift,
+          brightness: params.brightness,
+          contrast: params.contrast,
+          backgroundColor: params.backgroundColor,
+          customGradient: params.customGradient,
+        };
 
         let pixelIdx = 0;
         for (let py = 0; py < renderH; py++) {
@@ -185,9 +200,10 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
           for (let px = 0; px < renderW; px++) {
             const cx = params.centerX + (px - renderW * 0.5) * (viewScale / minDim);
 
-            const smoothIter = engine.compute(cx, cy, params);
-            const inSet = smoothIter < 0;
-            const [r, g, b] = getColorRgb(schemeId, smoothIter, maxIter, inSet);
+            const rawIter = engine.compute(cx, cy, params);
+            const inSet = rawIter < 0;
+            const iterVal = inSet ? rawIter : useSmooth ? rawIter : Math.floor(rawIter);
+            const [r, g, b] = getColorRgb(schemeId, iterVal, maxIter, inSet, colorAdjustments);
 
             data[pixelIdx] = r;
             data[pixelIdx + 1] = g;
@@ -288,7 +304,28 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
     setIsInteracting(true);
   };
 
+  const screenToComplex = useCallback(
+    (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      const { width, height } = dimensions;
+      const minDim = Math.min(width, height);
+      const scale = 3.0 / params.zoom;
+      return {
+        re: params.centerX + (mx - width * 0.5) * (scale / minDim),
+        im: params.centerY + (height * 0.5 - my) * (scale / minDim),
+      };
+    },
+    [dimensions, params.zoom, params.centerX, params.centerY],
+  );
+
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const complex = screenToComplex(e.clientX, e.clientY);
+    if (complex) setHoverCoord(complex);
+
     if (!isDraggingRef.current) return;
 
     const deltaX = e.clientX - dragStartRef.current.screenX;
@@ -304,6 +341,19 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
     onParamsChange({
       centerX: dragStartRef.current.centerX + cDeltaX,
       centerY: dragStartRef.current.centerY + cDeltaY,
+    });
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const complex = screenToComplex(e.clientX, e.clientY);
+    if (!complex) return;
+    const engine = getEngine(params.type);
+    const smoothIter = engine.compute(complex.re, complex.im, params);
+    setInspectedPoint({
+      re: complex.re,
+      im: complex.im,
+      smoothIter,
+      inSet: smoothIter < 0,
     });
   };
 
@@ -439,8 +489,12 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
         }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
+        onDoubleClick={handleDoubleClick}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onMouseLeave={() => {
+          handleMouseUp();
+          setHoverCoord(null);
+        }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -546,9 +600,68 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
         <div className="w-px h-6 bg-white absolute" />
       </div>
 
-      {/* Mobile / First time Hint */}
-      <div className="absolute bottom-4 left-6 pointer-events-none hidden sm:block text-[11px] text-zinc-400 bg-zinc-950/60 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/5">
-        Drag to Pan • Scroll to Zoom
+      {/* Double-Click Point Inspection Card */}
+      {inspectedPoint && (
+        <div className="absolute top-4 left-4 p-3 rounded-xl bg-zinc-900/90 backdrop-blur-xl border border-cyan-500/30 shadow-2xl text-xs text-zinc-200 min-w-[230px] pointer-events-auto">
+          <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+            <span className="font-semibold text-cyan-300">Location Inspection</span>
+            <button
+              type="button"
+              onClick={() => setInspectedPoint(null)}
+              className="text-zinc-400 hover:text-white cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex flex-col gap-1 font-mono text-[11px]">
+            <div className="flex justify-between gap-3">
+              <span className="text-zinc-400">z / c:</span>
+              <span>
+                {formatCoordinate(inspectedPoint.re)}{' '}
+                {inspectedPoint.im >= 0 ? '+' : '−'}{' '}
+                {formatCoordinate(Math.abs(inspectedPoint.im))}i
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-zinc-400">Status:</span>
+              <span className={inspectedPoint.inSet ? 'text-purple-300 font-semibold' : 'text-emerald-400'}>
+                {inspectedPoint.inSet ? 'Interior (Bounded)' : 'Escaped'}
+              </span>
+            </div>
+            {!inspectedPoint.inSet && (
+              <div className="flex justify-between gap-3">
+                <span className="text-zinc-400">Smooth Iter:</span>
+                <span className="text-amber-300">{inspectedPoint.smoothIter.toFixed(3)}</span>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onParamsChange({
+                centerX: inspectedPoint.re,
+                centerY: inspectedPoint.im,
+                zoom: Math.min(1e12, params.zoom * 4),
+              });
+            }}
+            className="mt-2.5 w-full py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 font-semibold cursor-pointer"
+          >
+            Zoom 4× Here
+          </button>
+        </div>
+      )}
+
+      {/* Live Hover Coordinate Readout + Hint */}
+      <div className="absolute bottom-4 left-4 pointer-events-none flex flex-col gap-1">
+        {hoverCoord && (
+          <div className="font-mono text-[11px] text-cyan-200 bg-zinc-950/80 backdrop-blur-md px-2.5 py-1 rounded-md border border-cyan-500/25 shadow-lg">
+            Cursor: {formatCoordinate(hoverCoord.re)} {hoverCoord.im >= 0 ? '+' : '−'}{' '}
+            {formatCoordinate(Math.abs(hoverCoord.im))}i
+          </div>
+        )}
+        <div className="hidden sm:block text-[11px] text-zinc-400 bg-zinc-950/60 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/5">
+          Drag to Pan • Scroll to Zoom • Double-Click to Inspect
+        </div>
       </div>
     </div>
   );

@@ -32,12 +32,10 @@ const PALETTE_ALIASES: Record<string, ColorSchemeId> = {
   ocean: 'electric_blue',
   fire_inferno: 'fire_inferno',
   inferno: 'fire_inferno',
-  magma: 'fire_inferno',
   fire: 'fire_inferno',
   cyberpunk_neon: 'cyberpunk_neon',
   neon: 'cyberpunk_neon',
   cyberpunk: 'cyberpunk_neon',
-  plasma: 'cyberpunk_neon',
   spectral_rainbow: 'spectral_rainbow',
   rainbow: 'spectral_rainbow',
   spectral: 'spectral_rainbow',
@@ -46,11 +44,13 @@ const PALETTE_ALIASES: Record<string, ColorSchemeId> = {
   mono: 'obsidian_monochrome',
   emerald_matrix: 'emerald_matrix',
   emerald: 'emerald_matrix',
-  viridis: 'emerald_matrix',
   matrix: 'emerald_matrix',
   twilight_violet: 'twilight_violet',
   violet: 'twilight_violet',
   twilight: 'twilight_violet',
+  viridis: 'viridis',
+  magma: 'magma',
+  plasma: 'plasma',
 };
 
 const ALGO_LOOKUP = new Map<string, { dimension: Dimension; algorithmId: string; description: string }>();

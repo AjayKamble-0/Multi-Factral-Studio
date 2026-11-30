@@ -17,6 +17,7 @@ import {
   type ConsoleLogEntry,
   type SimulationStatus,
 } from './components/Console/CommandConsole';
+import { CategorySidebar } from './components/Controls/CategorySidebar';
 import { ParameterPanel } from './components/Controls/ParameterPanel';
 import { AppShell } from './components/Layout/AppShell';
 import type { Fractal3DType } from './engines/3d/types3d';
@@ -58,7 +59,14 @@ export const App: React.FC = () => {
     escapeRadius: 4.0,
     colorScheme: 'electric_blue',
     renderMode: 'webgl',
+    phaseShift: 0.0,
+    smoothColoring: true,
+    brightness: 0.0,
+    contrast: 1.0,
+    backgroundColor: '#030408',
+    customGradient: null,
   });
+  const [colorCycling, setColorCycling] = useState<boolean>(false);
 
   const [renderStats, setRenderStats] = useState<RenderStats>({
     renderTimeMs: 0,
@@ -183,6 +191,35 @@ export const App: React.FC = () => {
   }, []);
 
   const activeAlgo = getAlgorithm(dimension, algorithmId) ?? getDefaultAlgorithm(dimension);
+
+  // Smooth Color Cycling animation loop (updates phaseShift without recalculating math in WebGL)
+  useEffect(() => {
+    if (!colorCycling) return;
+    let rafId = 0;
+    let lastTime = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      setParams((prev) => ({
+        ...prev,
+        phaseShift: ((prev.phaseShift ?? 0) + dt * 0.18) % 1.0,
+      }));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [colorCycling]);
+
+  const handleApplyPreset = useCallback(
+    (dim: Dimension, algoId: string, patch: Partial<FractalParams>) => {
+      setActiveFormula(null);
+      setDimension(dim);
+      setAlgorithmId(algoId);
+      setParams((prev) => ({ ...prev, ...patch }));
+      appendLog('success', `Loaded preset: ${algoId} (${dim.toUpperCase()})`);
+    },
+    [appendLog],
+  );
 
   // Progressive animation driver for standard escape-time fractals (when not using CustomFormulaCanvas)
   useEffect(() => {
@@ -521,13 +558,22 @@ export const App: React.FC = () => {
       params={params}
       renderStats={renderStats}
       onResetView={activeAlgo.canvasType === 'fractal2d' || activeFormula ? handleResetView : undefined}
-      sidebarContent={
-        <ParameterPanel
+      leftSidebarContent={
+        <CategorySidebar
           dimension={dimension}
           algorithmId={activeAlgo.id}
           onDimensionChange={handleDimensionChange}
           onAlgorithmChange={handleAlgorithmChange}
+          onApplyPreset={handleApplyPreset}
+        />
+      }
+      rightSidebarContent={
+        <ParameterPanel
+          dimension={dimension}
+          algorithmId={activeAlgo.id}
           params={params}
+          colorCycling={colorCycling}
+          onColorCyclingChange={setColorCycling}
           onParamsChange={handleParamsChange}
           onResetView={handleResetView}
         />

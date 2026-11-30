@@ -36,6 +36,9 @@ const COLOR_SCHEME_INDEX: Record<ColorSchemeId, number> = {
   obsidian_monochrome: 4,
   emerald_matrix: 5,
   twilight_violet: 6,
+  viridis: 5,
+  magma: 1,
+  plasma: 2,
 };
 
 const ATTRACTOR_TYPES: AttractorType[] = ['lorenz', 'rossler', 'thomas', 'aizawa', 'halvorsen'];
