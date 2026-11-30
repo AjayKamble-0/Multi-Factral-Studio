@@ -6,6 +6,7 @@ import type { FractalParams, RenderStats } from '../../engines/types';
 interface AppShellProps {
   children: React.ReactNode;
   sidebarContent: React.ReactNode;
+  bottomPanel?: React.ReactNode;
   dimension: Dimension;
   algorithmId: string;
   params: FractalParams;
@@ -16,6 +17,7 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   children,
   sidebarContent,
+  bottomPanel,
   dimension,
   algorithmId,
   params,
@@ -95,7 +97,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </h1>
             </div>
             <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
-              {dimInfo.shortLabel} • Phase 2
+              {dimInfo.shortLabel} • Phase 3
             </span>
           </div>
         </div>
@@ -180,6 +182,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           {children}
         </main>
       </div>
+
+      {/* 2.5 Bottom Panel (Command Console & Simulation Progress) */}
+      {bottomPanel}
 
       {/* 3. Bottom Status Bar */}
       <footer className="h-9 px-4 border-t border-white/10 bg-zinc-950/90 backdrop-blur-xl flex items-center justify-between text-[11px] text-zinc-400 shrink-0 z-20">

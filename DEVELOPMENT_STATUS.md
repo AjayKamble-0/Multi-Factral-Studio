@@ -24,14 +24,18 @@
   - `types4d.ts`, `QuaternionJuliaEngine.ts`, `Canvas4D.tsx`: WebGL2 ray-marched 4D Quaternion Julia cross-sections (`w = sliceW` navigation & auto-sweep).
   - `NDimensionalEngine.ts`, `CanvasND.tsx`: Hyperspherical polar Mandelbrot/Julia in ℝ^N (N = 2..12) with 2D hyperplane slicing and fixed-axis sliders.
 
+## Phase 3 — Command-to-Visual Simulation Engine ✅
+- **P3-001 (Command Console)**: [CommandParser.ts](src/command/CommandParser.ts) & [CommandConsole.tsx](src/components/Console/CommandConsole.tsx) with command history (↑/↓), Tab autocomplete, quick example chips, Run/Stop/Clear/Reset controls, and detailed validation errors.
+- **P3-002 (Formula Interpreter)**: [FormulaInterpreter.ts](src/command/FormulaInterpreter.ts) & [CustomFormulaCanvas.tsx](src/components/Canvas/CustomFormulaCanvas.tsx) — restricted complex-number tokenizer, recursive-descent AST parser, and evaluator supporting `z`, `c`, `a`, `i`, `pi`, `e`, `+ - * / ^`, and `sin/cos/tan/exp/log/sqrt/abs/conj/re/im` (zero `eval`).
+- **P3-003 (Simulation Visualization)**: Progressive iteration playback for both custom formulas and standard escape-time fractals with Pause/Resume/Restart, Speed (`0.5×`–`4×`), Animated/Instant toggle, progress bar, and intermediate orbit readouts.
+
 ## Next Development Milestone
-- **Phase 3 — Command-to-Visual Simulation Engine**:
-  - `P3-001`: Interactive command console with history, autocomplete, and live state updates.
-  - `P3-002`: Restricted mathematical formula interpreter (`z = z^2 + c`, `z = sin(z) + c`, L-system rules).
-  - `P3-003`: Step-by-step animated simulation playback (pause/resume/speed).
+- **Phase 4 — Interactive User Interface & Controls**:
+  - `P4-001`: Resizable sidebars, light/dark theme toggle, collapsible panels.
+  - `P4-004`: Custom gradient editor, color cycling, phase shift, brightness/contrast.
+  - `P4-005`: Hover coordinate readout & double-click inspection.
 
 ## Pending Phases
-- Phase 3: Command-to-Visual Simulation Engine
 - Phase 4: Interactive UI Polish & Workspace Enhancements
 - Phase 5: GPU Performance, Web Workers & Optimization
 - Phase 6: Export, Presets & URL Sharing
