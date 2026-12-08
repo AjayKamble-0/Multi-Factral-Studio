@@ -132,7 +132,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               Multi-Fractal Studio
             </h1>
             <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/25">
-              {dimInfo.shortLabel} • Phase 4
+              {dimInfo.shortLabel} • Phase 5
             </span>
           </div>
         </div>

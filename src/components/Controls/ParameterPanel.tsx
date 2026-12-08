@@ -138,8 +138,25 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                Canvas 2D CPU
+                Canvas 2D Worker (64-bit)
               </button>
+            </div>
+            <div className="flex flex-col gap-1 pt-1">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-zinc-400">Render Resolution Scale</span>
+                <span className="font-mono text-cyan-300">
+                  {(params.resolutionScale ?? 1.0).toFixed(2)}×
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.25}
+                max={2.0}
+                step={0.25}
+                value={params.resolutionScale ?? 1.0}
+                onChange={(e) => onParamsChange({ resolutionScale: Number(e.target.value) })}
+                className="w-full accent-cyan-400 h-1.5 cursor-pointer"
+              />
             </div>
           </div>
 

@@ -42,6 +42,7 @@ export interface FractalParams {
   contrast?: number;
   backgroundColor?: string;
   customGradient?: CustomGradient | null;
+  resolutionScale?: number;
 }
 
 export interface FractalEngine {

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getColorRgb } from '../../engines/colorSchemes';
 import { getEngine } from '../../engines/EngineRegistry';
 import type { FractalParams, RenderStats } from '../../engines/types';
+import { FractalWorkerClient } from '../../workers/workerClient';
 import { WebGLFractalRenderer } from './webglRenderer';
 
 interface FractalCanvasProps {
@@ -20,6 +21,9 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const webglRendererRef = useRef<WebGLFractalRenderer | null>(null);
+  const workerClientRef = useRef<FractalWorkerClient | null>(null);
+
+  const [workerProgress, setWorkerProgress] = useState<number | null>(null);
 
   const [dimensions, setDimensions] = useState<{ width: number; height: number }>({
     width: 800,
@@ -126,6 +130,16 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
     };
   }, [params.renderMode, onParamsChange]);
 
+  // Cleanup Web Worker on unmount
+  useEffect(() => {
+    const client = new FractalWorkerClient();
+    workerClientRef.current = client;
+    return () => {
+      client.terminate();
+      workerClientRef.current = null;
+    };
+  }, []);
+
   // Main rendering routine
   const renderFrame = useCallback(
     (fastMode = false) => {
@@ -134,6 +148,8 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
 
       const { width, height } = dimensions;
       if (width <= 0 || height <= 0) return;
+
+      const resScale = Math.max(0.25, Math.min(2.0, params.resolutionScale ?? 1.0));
 
       // Update FPS tracking
       const now = performance.now();
@@ -153,83 +169,137 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
             )
           : 60;
 
-      let renderDuration = 0;
-
       if (params.renderMode === 'webgl' && webglRendererRef.current) {
-        // High-performance GPU WebGL rendering
-        canvas.width = width;
-        canvas.height = height;
-        renderDuration = webglRendererRef.current.render(params, width, height);
-      } else {
-        // High-precision CPU Canvas2D rendering
-        const ctx = canvas.getContext('2d', { alpha: false });
-        if (!ctx) return;
+        setWorkerProgress(null);
+        const renderW = Math.max(1, Math.floor(width * resScale));
+        const renderH = Math.max(1, Math.floor(height * resScale));
+        canvas.width = renderW;
+        canvas.height = renderH;
+        const renderDuration = webglRendererRef.current.render(params, renderW, renderH);
 
-        const startTime = performance.now();
-        const engine = getEngine(params.type);
-
-        // Adaptive resolution: downscale during interaction for instant 60fps response
-        const scaleStep = fastMode ? 2 : 1;
-        const renderW = Math.max(1, Math.floor(width / scaleStep));
-        const renderH = Math.max(1, Math.floor(height / scaleStep));
-
-        if (canvas.width !== renderW || canvas.height !== renderH) {
-          canvas.width = renderW;
-          canvas.height = renderH;
-        }
-
-        const imgData = ctx.createImageData(renderW, renderH);
-        const data = imgData.data;
-
-        const minDim = Math.min(renderW, renderH);
-        const viewScale = 3.0 / params.zoom;
-        const maxIter = params.maxIterations;
-        const schemeId = params.colorScheme;
-        const useSmooth = params.smoothColoring !== false;
-        const colorAdjustments = {
-          phaseShift: params.phaseShift,
-          brightness: params.brightness,
-          contrast: params.contrast,
-          backgroundColor: params.backgroundColor,
-          customGradient: params.customGradient,
+        const updatedStats: RenderStats = {
+          renderTimeMs: Math.round(renderDuration * 10) / 10,
+          fps: avgFps,
+          resolution: [renderW, renderH],
+          renderMode: params.renderMode,
         };
-
-        let pixelIdx = 0;
-        for (let py = 0; py < renderH; py++) {
-          const cy = params.centerY + (renderH * 0.5 - py) * (viewScale / minDim);
-          for (let px = 0; px < renderW; px++) {
-            const cx = params.centerX + (px - renderW * 0.5) * (viewScale / minDim);
-
-            const rawIter = engine.compute(cx, cy, params);
-            const inSet = rawIter < 0;
-            const iterVal = inSet ? rawIter : useSmooth ? rawIter : Math.floor(rawIter);
-            const [r, g, b] = getColorRgb(schemeId, iterVal, maxIter, inSet, colorAdjustments);
-
-            data[pixelIdx] = r;
-            data[pixelIdx + 1] = g;
-            data[pixelIdx + 2] = b;
-            data[pixelIdx + 3] = 255;
-            pixelIdx += 4;
-          }
-        }
-
-        ctx.putImageData(imgData, 0, 0);
-        renderDuration = performance.now() - startTime;
+        setStats(updatedStats);
+        onStatsUpdate?.(updatedStats);
+        return;
       }
+
+      // CPU Canvas2D rendering:
+      // During active drag/zoom (fastMode), do a quick downscaled pass on main thread for instant 60fps feedback.
+      // When settled (!fastMode), offload full-resolution 64-bit computation to Web Worker with cancellation!
+      const ctx = canvas.getContext('2d', { alpha: false });
+      if (!ctx) return;
+
+      if (!fastMode && workerClientRef.current) {
+        const renderW = Math.max(1, Math.floor(width * resScale));
+        const renderH = Math.max(1, Math.floor(height * resScale));
+        setWorkerProgress(5);
+        workerClientRef.current.submit(
+          {
+            type: 'render_2d_escape',
+            width: renderW,
+            height: renderH,
+            params,
+          },
+          {
+            onProgress: (pct) => setWorkerProgress(pct),
+            onComplete: (res) => {
+              if (res.type !== 'render_2d_escape_done') return;
+              const targetCanvas = canvasRef.current;
+              if (!targetCanvas) return;
+              const targetCtx = targetCanvas.getContext('2d', { alpha: false });
+              if (!targetCtx) return;
+
+              if (targetCanvas.width !== res.width || targetCanvas.height !== res.height) {
+                targetCanvas.width = res.width;
+                targetCanvas.height = res.height;
+              }
+              const clamped = new Uint8ClampedArray(res.buffer);
+              const imgData = new ImageData(clamped, res.width, res.height);
+              targetCtx.putImageData(imgData, 0, 0);
+              setWorkerProgress(null);
+
+              const updatedStats: RenderStats = {
+                renderTimeMs: Math.round(res.durationMs * 10) / 10,
+                fps: avgFps,
+                resolution: [res.width, res.height],
+                renderMode: params.renderMode,
+              };
+              setStats(updatedStats);
+              onStatsUpdate?.(updatedStats);
+            },
+            onError: () => {
+              setWorkerProgress(null);
+            },
+          },
+        );
+        return;
+      }
+
+      // Fast interactive preview pass (downscaled)
+      const startTime = performance.now();
+      const engine = getEngine(params.type);
+      const scaleStep = 3;
+      const renderW = Math.max(1, Math.floor((width * resScale) / scaleStep));
+      const renderH = Math.max(1, Math.floor((height * resScale) / scaleStep));
+
+      if (canvas.width !== renderW || canvas.height !== renderH) {
+        canvas.width = renderW;
+        canvas.height = renderH;
+      }
+
+      const imgData = ctx.createImageData(renderW, renderH);
+      const data = imgData.data;
+
+      const minDim = Math.min(renderW, renderH);
+      const viewScale = 3.0 / params.zoom;
+      const maxIter = params.maxIterations;
+      const schemeId = params.colorScheme;
+      const useSmooth = params.smoothColoring !== false;
+      const colorAdjustments = {
+        phaseShift: params.phaseShift,
+        brightness: params.brightness,
+        contrast: params.contrast,
+        backgroundColor: params.backgroundColor,
+        customGradient: params.customGradient,
+      };
+
+      let pixelIdx = 0;
+      for (let py = 0; py < renderH; py++) {
+        const cy = params.centerY + (renderH * 0.5 - py) * (viewScale / minDim);
+        for (let px = 0; px < renderW; px++) {
+          const cx = params.centerX + (px - renderW * 0.5) * (viewScale / minDim);
+
+          const rawIter = engine.compute(cx, cy, params);
+          const inSet = rawIter < 0;
+          const iterVal = inSet ? rawIter : useSmooth ? rawIter : Math.floor(rawIter);
+          const [r, g, b] = getColorRgb(schemeId, iterVal, maxIter, inSet, colorAdjustments);
+
+          data[pixelIdx] = r;
+          data[pixelIdx + 1] = g;
+          data[pixelIdx + 2] = b;
+          data[pixelIdx + 3] = 255;
+          pixelIdx += 4;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      const renderDuration = performance.now() - startTime;
 
       const updatedStats: RenderStats = {
         renderTimeMs: Math.round(renderDuration * 10) / 10,
         fps: avgFps,
-        resolution: [width, height],
+        resolution: [renderW, renderH],
         renderMode: params.renderMode,
       };
-
       setStats(updatedStats);
-      if (onStatsUpdate) {
-        onStatsUpdate(updatedStats);
-      }
+      onStatsUpdate?.(updatedStats);
     },
-    [dimensions, params, onStatsUpdate]
+    [dimensions, params, onStatsUpdate],
   );
 
   // Trigger render on params or dimension change
@@ -598,6 +668,42 @@ export const FractalCanvas: React.FC<FractalCanvasProps> = ({
       <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-15">
         <div className="w-6 h-px bg-white" />
         <div className="w-px h-6 bg-white absolute" />
+      </div>
+
+      {/* Deep-Zoom Precision Management & Worker Progress Banner */}
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 pointer-events-auto z-10">
+        {params.renderMode === 'webgl' && params.zoom >= 1e5 && (
+          <div className="px-3 py-1.5 rounded-xl bg-amber-950/90 backdrop-blur-md border border-amber-500/40 text-[11px] text-amber-200 shadow-xl flex items-center gap-2.5">
+            <span>⚠ Approaching 32-bit GPU float precision limit</span>
+            <button
+              type="button"
+              onClick={() => onParamsChange({ renderMode: 'canvas2d' })}
+              className="px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 font-semibold text-amber-100 cursor-pointer"
+            >
+              Switch to 64-bit CPU
+            </button>
+          </div>
+        )}
+        {params.zoom >= 1e13 && (
+          <div className="px-3 py-1 rounded-lg bg-rose-950/90 border border-rose-500/40 text-[11px] text-rose-200 shadow-lg">
+            ⚠ IEEE-754 64-bit double precision limit reached (~10¹³×)
+          </div>
+        )}
+        {workerProgress !== null && (
+          <div className="px-3 py-1 rounded-lg bg-zinc-900/90 border border-cyan-500/30 text-[11px] text-cyan-300 shadow-lg flex items-center gap-2">
+            <span>Worker computing (64-bit): {workerProgress}%</span>
+            <button
+              type="button"
+              onClick={() => {
+                workerClientRef.current?.cancelAll();
+                setWorkerProgress(null);
+              }}
+              className="text-rose-300 hover:text-rose-200 font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Double-Click Point Inspection Card */}

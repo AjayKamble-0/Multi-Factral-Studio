@@ -36,14 +36,18 @@
 - **P4-004 (Color Customization)**: Added Viridis, Magma, and Plasma palettes in [colorSchemes.ts](src/engines/colorSchemes.ts), plus Color Cycling, Phase Shift, Smooth Coloring toggle, Brightness/Contrast, Background Color picker, and 3-stop Custom Gradient Editor in both WebGL and Canvas2D.
 - **P4-005 (Canvas Interactions)**: Live hover complex coordinate readout and double-click location inspection card in [FractalCanvas.tsx](src/components/Canvas/FractalCanvas.tsx).
 
+## Phase 5 — GPU Performance and Optimization ✅
+- **P5-001 (GPU Shaders & Resolution Scaling)**: Configurable `resolutionScale` (`0.25×`–`2.0×`) independent of display resolution in [FractalCanvas.tsx](src/components/Canvas/FractalCanvas.tsx) and [ParameterPanel.tsx](src/components/Controls/ParameterPanel.tsx), alongside GPU WebGL/WebGL2 shaders.
+- **P5-002 (Web Workers)**: Dedicated [fractalWorker.ts](src/workers/fractalWorker.ts) and [workerClient.ts](src/workers/workerClient.ts) offloading 64-bit CPU escape-time rendering, N-D hyperspherical slices, IFS point clouds, and L-System expansion with monotonic job ID cancellation and progress reporting.
+- **P5-003 (Optimization & Deep-Zoom Precision)**: Bounded [LRUCache](src/utils/cache.ts), transferable `ArrayBuffer` zero-copy worker responses, GPU resource cleanup, and Deep-Zoom precision warnings (`float32` GPU warning at `10⁵×` with one-click 64-bit CPU switch; `float64` notice at `10¹³×`).
+
 ## Next Development Milestone
-- **Phase 5 — GPU Performance and Optimization**:
-  - `P5-001`: Adjustable render resolution scale & shader error handling.
-  - `P5-002`: Web Workers for CPU-heavy IFS/L-System/Attractor/N-D calculations with cancellation.
-  - `P5-003`: Progressive rendering, caching, and deep-zoom precision management.
+- **Phase 6 — Export, Storage and Sharing**:
+  - `P6-001`: High-resolution PNG export, SVG vector export for geometric fractals, JSON config export.
+  - `P6-002`: Save/Load/Rename/Delete presets in `localStorage`.
+  - `P6-003`: Shareable URL encoding/restoration.
 
 ## Pending Phases
-- Phase 5: GPU Performance, Web Workers & Optimization
-- Phase 6: Export, Presets & URL Sharing
-- Phase 7: Testing & Quality Assurance
-- Phase 8: Final Product Polish & Release
+- Phase 6: Export, Storage and Sharing
+- Phase 7: Testing and Quality Assurance
+- Phase 8: Final Product Polish and Release
