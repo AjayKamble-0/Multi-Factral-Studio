@@ -13,6 +13,7 @@ interface AppShellProps {
   params: FractalParams;
   renderStats?: RenderStats;
   onResetView?: () => void;
+  onOpenExportModal?: () => void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -25,6 +26,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   params,
   renderStats,
   onResetView,
+  onOpenExportModal,
 }) => {
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -132,7 +134,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               Multi-Fractal Studio
             </h1>
             <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 border border-purple-500/25">
-              {dimInfo.shortLabel} • Phase 5
+              {dimInfo.shortLabel} • Phase 6
             </span>
           </div>
         </div>
@@ -177,6 +179,17 @@ export const AppShell: React.FC<AppShellProps> = ({
             <span className="hidden sm:inline">Snapshot</span>
             <span className="sm:hidden">📷</span>
           </button>
+
+          {onOpenExportModal && (
+            <button
+              type="button"
+              onClick={onOpenExportModal}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/35 text-xs font-semibold text-cyan-300 hover:text-white transition-all cursor-pointer"
+              title="Export, Save Presets, or Share Link"
+            >
+              <span>Export / Share</span>
+            </button>
+          )}
 
           {/* Fullscreen Button */}
           <button

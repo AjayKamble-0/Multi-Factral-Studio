@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { parseCommand } from './command/CommandParser';
-import type { ParsedFormula } from './command/FormulaInterpreter';
+import { parseFormula, type ParsedFormula } from './command/FormulaInterpreter';
 import { Canvas1D, type Fractal1DMode } from './components/Canvas/Canvas1D';
 import { Canvas2DGeometric, type Geometric2DMode } from './components/Canvas/Canvas2DGeometric';
 import { Canvas3D } from './components/Canvas/Canvas3D';
@@ -19,12 +19,15 @@ import {
 } from './components/Console/CommandConsole';
 import { CategorySidebar } from './components/Controls/CategorySidebar';
 import { ParameterPanel } from './components/Controls/ParameterPanel';
+import { ExportShareModal } from './components/Export/ExportShareModal';
 import { AppShell } from './components/Layout/AppShell';
 import type { Fractal3DType } from './engines/3d/types3d';
 import type { Dimension } from './engines/dimensions';
 import { getAlgorithm, getDefaultAlgorithm } from './engines/dimensions';
 import { getEngine } from './engines/EngineRegistry';
 import type { FractalParams, FractalType, RenderStats } from './engines/types';
+import type { SavedPreset } from './utils/presetStorage';
+import { decodeConfigFromUrl } from './utils/urlShare';
 
 const ALGO_TO_1D_MODE: Record<string, Fractal1DMode> = {
   cantor_set: 'cantor',
@@ -67,6 +70,22 @@ export const App: React.FC = () => {
     customGradient: null,
   });
   const [colorCycling, setColorCycling] = useState<boolean>(false);
+  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
+
+  // Restore configuration from shared URL (?s=...) if present
+  useEffect(() => {
+    const restored = decodeConfigFromUrl();
+    if (!restored) return;
+    setDimension(restored.dimension);
+    setAlgorithmId(restored.algorithmId);
+    setParams((prev) => ({ ...prev, ...restored.params }));
+    if (restored.customFormula) {
+      const parsed = parseFormula(restored.customFormula);
+      if (parsed.ok) {
+        setActiveFormula(parsed.formula);
+      }
+    }
+  }, []);
 
   const [renderStats, setRenderStats] = useState<RenderStats>({
     renderTimeMs: 0,
@@ -551,50 +570,79 @@ export const App: React.FC = () => {
     speed: simSpeed,
   };
 
+  const handleLoadSavedPreset = useCallback(
+    (preset: SavedPreset) => {
+      setDimension(preset.dimension);
+      setAlgorithmId(preset.algorithmId);
+      setParams((prev) => ({ ...prev, ...preset.params }));
+      if (preset.customFormula) {
+        const parsed = parseFormula(preset.customFormula);
+        setActiveFormula(parsed.ok ? parsed.formula : null);
+      } else {
+        setActiveFormula(null);
+      }
+      appendLog('success', `Loaded saved preset "${preset.name}"`);
+    },
+    [appendLog],
+  );
+
   return (
-    <AppShell
-      dimension={dimension}
-      algorithmId={activeAlgo.id}
-      params={params}
-      renderStats={renderStats}
-      onResetView={activeAlgo.canvasType === 'fractal2d' || activeFormula ? handleResetView : undefined}
-      leftSidebarContent={
-        <CategorySidebar
-          dimension={dimension}
-          algorithmId={activeAlgo.id}
-          onDimensionChange={handleDimensionChange}
-          onAlgorithmChange={handleAlgorithmChange}
-          onApplyPreset={handleApplyPreset}
-        />
-      }
-      rightSidebarContent={
-        <ParameterPanel
-          dimension={dimension}
-          algorithmId={activeAlgo.id}
-          params={params}
-          colorCycling={colorCycling}
-          onColorCyclingChange={setColorCycling}
-          onParamsChange={handleParamsChange}
-          onResetView={handleResetView}
-        />
-      }
-      bottomPanel={
-        <CommandConsole
-          logs={logs}
-          simulation={simulationStatus}
-          onExecuteCommand={handleExecuteCommand}
-          onStopSimulation={handleStopSimulation}
-          onPauseResume={handlePauseResume}
-          onRestartSimulation={handleRestartSimulation}
-          onSpeedChange={setSimSpeed}
-          onModeChange={setSimMode}
-          onClearLogs={() => setLogs([])}
-          onResetAll={handleResetAll}
-        />
-      }
-    >
-      {renderViewport()}
-    </AppShell>
+    <>
+      <AppShell
+        dimension={dimension}
+        algorithmId={activeAlgo.id}
+        params={params}
+        renderStats={renderStats}
+        onResetView={activeAlgo.canvasType === 'fractal2d' || activeFormula ? handleResetView : undefined}
+        onOpenExportModal={() => setExportModalOpen(true)}
+        leftSidebarContent={
+          <CategorySidebar
+            dimension={dimension}
+            algorithmId={activeAlgo.id}
+            onDimensionChange={handleDimensionChange}
+            onAlgorithmChange={handleAlgorithmChange}
+            onApplyPreset={handleApplyPreset}
+          />
+        }
+        rightSidebarContent={
+          <ParameterPanel
+            dimension={dimension}
+            algorithmId={activeAlgo.id}
+            params={params}
+            colorCycling={colorCycling}
+            onColorCyclingChange={setColorCycling}
+            onParamsChange={handleParamsChange}
+            onResetView={handleResetView}
+          />
+        }
+        bottomPanel={
+          <CommandConsole
+            logs={logs}
+            simulation={simulationStatus}
+            onExecuteCommand={handleExecuteCommand}
+            onStopSimulation={handleStopSimulation}
+            onPauseResume={handlePauseResume}
+            onRestartSimulation={handleRestartSimulation}
+            onSpeedChange={setSimSpeed}
+            onModeChange={setSimMode}
+            onClearLogs={() => setLogs([])}
+            onResetAll={handleResetAll}
+          />
+        }
+      >
+        {renderViewport()}
+      </AppShell>
+
+      <ExportShareModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        dimension={dimension}
+        algorithmId={activeAlgo.id}
+        params={params}
+        activeFormula={activeFormula}
+        onLoadPreset={handleLoadSavedPreset}
+      />
+    </>
   );
 };
 
